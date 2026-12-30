@@ -1,0 +1,11 @@
+name: race_lab_server
+description: Optional Genkit agent for Race Lab — same Answer shape, real model.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  genkit: ^1.0.3
+  genkit_google_genai: ^1.2.0
