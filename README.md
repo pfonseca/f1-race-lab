@@ -98,6 +98,31 @@ place rather than stacking a second one. Rendering is `MessageProcessor` +
 `A2uiSurface` from `a2ui_flutter`, with the basic catalog registered alongside
 the racing one so the agent can also use plain `Text`/`Row`/`Card`.
 
+## Two intelligences, one seam
+
+The app asks an `Intelligence` for a screen. There are two:
+
+| | Picks the panels | Key | Status |
+| --- | --- | --- | --- |
+| `LocalIntelligence` | `RaceRouter` — keyword intents, deterministic | none | **default**, what the screenshots and CI run |
+| `ServerIntelligence` | the Genkit agent in `server/`, i.e. a model | `GEMINI_API_KEY` on the server | wired and tested against a mocked server; **not yet run against a live model** |
+
+```bash
+# local (default)
+fvm flutter run
+
+# a model chooses the panels
+GEMINI_API_KEY=... dart run bin/server.dart --port 8080 --live   # in server/
+fvm flutter run --dart-define=SERVER=http://localhost:8080
+```
+
+Honest status: `ServerIntelligence` is covered by tests that stand in a mock
+transport — request shape, trailing-slash handling, non-200 handling, and the
+validator's behaviour on a model answer — but the last mile (a real Gemini
+response driving real panels) has not been run, because that needs a key this
+repo does not have. The toolbar badge says which intelligence answered, so a
+screenshot can never quietly claim the other one.
+
 ## Run it
 
 The app pins its SDK with FVM (`.fvmrc` → Flutter 3.50.4):
@@ -122,7 +147,7 @@ deterministic router covers the case where there is no server.
 
 ## What the tests pin
 
-`fvm flutter test` → 13 tests. The interesting ones:
+`fvm flutter test` → 21 tests. The interesting ones:
 
 - **gaps are measured against the leader, not against zero** (`gapsAtLap`)
 - **median pace ignores pit-out laps** — a 120 s out-lap must not move the pace number
@@ -132,6 +157,9 @@ deterministic router covers the case where there is no server.
   component name renders nothing, silently)
 - **every child id in the A2UI message graph resolves, and is a valid UAX #31 identifier**
 - **every driver selector resolves against the committed fixture**
+- **the server path is exercised with a mocked transport**: request shape, a
+  trailing slash in the base URL, a 503 from the server, and a model answer
+  whose panels are all unrenderable
 - **fixture sanity**: ≥20 drivers, >1000 laps, weather rows, geometry, pit loss
 
 `dart run tool/check.dart` in `server/` covers the validator that keeps a model's
@@ -140,8 +168,10 @@ answer to known components.
 ## Known limits
 
 - **One race, committed.** Switching races is `scripts/fetch_session.py`, not a UI.
-- **No live mode.** OpenF1's free tier closes during sessions and live timing is
-  auth-gated; a live path is a separate decision, not a flag.
+- **No live race data.** OpenF1's free tier closes during sessions and live
+  timing is auth-gated; a live data path is a separate decision, not a flag.
+  (Live *agent* mode is wired — see "Two intelligences" — but unproven against a
+  real model.)
 - **No telemetry.** Speed traces need FastF1 pre-extraction, not a browser fetch.
 - **Gaps are computed from lap durations**, which is exact at lap boundaries and
   blind inside them. Fine for "who was ahead at lap 40", wrong for a 3-second

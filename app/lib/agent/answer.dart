@@ -13,11 +13,15 @@ class Answer {
     required this.badge,
     required this.panels,
     required this.trace,
+    this.source = 'local',
   });
 
   final String title, subtitle, badge;
   final List<Panel> panels;
   final List<String> trace;
+
+  /// Which intelligence produced this: 'local' or 'model'.
+  final String source;
 
   Map<String, Object?> toJson() => {
     'title': title,
