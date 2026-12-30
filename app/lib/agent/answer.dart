@@ -104,10 +104,13 @@ class AnswerSpec {
       final panel = answer.panels[i];
       final id = 'panel$i';
       components.add({
+        // Model props first, identity last: a panel that returns {"id": "root"}
+        // or {"catalogId": "…"} must not be able to rewrite the message envelope
+        // or point at a catalog that is not ours.
+        ...panel.props,
         'id': id,
         'component': panel.component,
         'catalogId': raceCatalogId,
-        ...panel.props,
       });
       ids.add(id);
     }

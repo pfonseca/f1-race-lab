@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:race_lab/agent/answer.dart';
 import 'package:race_lab/agent/intelligence.dart';
 import 'package:race_lab/core/session.dart';
+import 'package:race_lab/surface/catalog.dart';
 
 /// The Genkit path, exercised with no key and no network: a mocked transport
 /// stands in for the server. This is the part of live mode that can be tested
@@ -69,6 +72,53 @@ void main() {
       final client = MockClient((request) async => http.Response('{"panels":[{"component":"Nope"}]}', 200));
       final answer = await ServerIntelligence('http://agent.test', session, client: client).ask('x');
       expect(answer.panels, isEmpty, reason: 'unknown components are dropped by the validator');
+    });
+  });
+
+  group('a model cannot rewrite the message envelope', () {
+    test('props named id / component / catalogId cannot override the panel', () {
+      final answer = validateAnswer({
+        'title': 'x',
+        'panels': [
+          {
+            'component': 'StatTile',
+            'props': {
+              'label': 'ok',
+              'id': 'root',
+              'component': 'EvilWidget',
+              'catalogId': 'https://evil.example/catalog.json',
+            },
+          },
+        ],
+      });
+      expect(answer.panels.single.props['id'], 'root', reason: 'the prop is kept as data');
+
+      final messages = AnswerSpec.messages(answer, version: 1);
+      final components = ((messages.last['updateComponents'] as Map)['components'] as List)
+          .cast<Map<String, Object?>>();
+      final panel = components.firstWhere((c) => c['id'] == 'panel0');
+
+      expect(panel['component'], 'StatTile', reason: 'the component name is ours, not the model\'s');
+      expect(panel['catalogId'], isNot('https://evil.example/catalog.json'));
+      expect(panel['catalogId'], raceCatalogId, reason: 'panels come from the racing catalog, not from the model');
+      expect(panel['id'], 'panel0', reason: 'the id cannot be rewritten to root');
+      expect(components.where((c) => c['id'] == 'root').length, 1, reason: 'only the real root exists');
+    });
+  });
+
+  group('a hung server', () {
+    test('times out instead of blocking the page forever', () async {
+      final client = MockClient((request) async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return http.Response('{"panels":[]}', 200);
+      });
+      final agent = ServerIntelligence(
+        'http://agent.test',
+        session,
+        client: client,
+        timeout: const Duration(milliseconds: 50),
+      );
+      await expectLater(agent.ask('anything'), throwsA(isA<TimeoutException>()));
     });
   });
 

@@ -69,10 +69,12 @@ class _RaceLabPageState extends State<RaceLabPage> {
     if (trimmed.isEmpty || _busy) return;
     setState(() {
       _question = trimmed;
-      _surface = null;
       _answer = null;
       _error = null;
       _busy = true;
+      // The previous surface intentionally stays on screen until a new one
+      // arrives — clearing it here is what made the failure path blank, not
+      // "show the last good screen".
     });
 
     try {
@@ -116,9 +118,21 @@ class _RaceLabPageState extends State<RaceLabPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
                   sliver: SliverToBoxAdapter(
                     child: _surface == null
-                        ? const Padding(
-                            padding: EdgeInsets.only(top: 48),
-                            child: Center(child: CircularProgressIndicator()),
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 40),
+                            // A spinner with an error banner under it reads as
+                            // "still working" when it is not. Say what happened.
+                            child: _error != null
+                                ? Center(
+                                    child: Text(
+                                      'No screen yet — the agent did not answer.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: scheme.onSurface.withValues(alpha: 0.5),
+                                      ),
+                                    ),
+                                  )
+                                : const Center(child: CircularProgressIndicator()),
                           )
                         : A2uiSurface(
                             key: ObjectKey(_surface),

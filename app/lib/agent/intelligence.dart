@@ -38,23 +38,34 @@ class LocalIntelligence implements Intelligence {
 }
 
 class ServerIntelligence implements Intelligence {
-  ServerIntelligence(this.baseUrl, this.session, {http.Client? client})
-    : _client = client ?? http.Client();
+  ServerIntelligence(
+    this.baseUrl,
+    this.session, {
+    http.Client? client,
+    this.timeout = const Duration(seconds: 20),
+  }) : _client = client ?? http.Client();
 
   final String baseUrl;
   final Session session;
   final http.Client _client;
+
+  /// Without this, a server that accepts the connection and never answers
+  /// leaves the page spinning with `_busy` stuck on — every later question
+  /// blocked behind it.
+  final Duration timeout;
 
   @override
   String get name => 'genkit agent';
 
   @override
   Future<Answer> ask(String question) async {
-    final response = await _client.post(
-      Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/ask'),
-      headers: const {'content-type': 'application/json'},
-      body: jsonEncode({'question': question, 'summary': summaryFor(session)}),
-    );
+    final response = await _client
+        .post(
+          Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/ask'),
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode({'question': question, 'summary': summaryFor(session)}),
+        )
+        .timeout(timeout);
 
     if (response.statusCode != 200) {
       throw FormatException(
