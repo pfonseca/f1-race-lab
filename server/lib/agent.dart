@@ -72,22 +72,28 @@ const allowedComponents = {
 
 /// Drops anything the app cannot render instead of letting it reach the surface.
 Map<String, Object?> validate(Map<String, Object?> answer) {
+  // A model can answer with anything. Never cast: check, then keep what renders.
   final panels = <Map<String, Object?>>[];
-  for (final raw in (answer['panels'] as List? ?? const [])) {
-    if (raw is! Map) continue;
-    final name = raw['component'];
-    if (name is! String || !allowedComponents.contains(name)) continue;
-    panels.add({
-      'component': name,
-      'props': (raw['props'] as Map?)?.cast<String, Object?>() ?? const <String, Object?>{},
-    });
+  final rawPanels = answer['panels'];
+  if (rawPanels is List) {
+    for (final raw in rawPanels) {
+      if (raw is! Map) continue;
+      final name = raw['component'];
+      if (name is! String || !allowedComponents.contains(name)) continue;
+      final props = raw['props'];
+      panels.add({
+        'component': name,
+        'props': props is Map ? props.cast<String, Object?>() : const <String, Object?>{},
+      });
+    }
   }
 
+  final rawTrace = answer['trace'];
   return {
-    'title': answer['title'] as String? ?? 'Race',
-    'subtitle': answer['subtitle'] as String? ?? '',
-    'badge': answer['badge'] as String? ?? '',
+    'title': answer['title'] is String ? answer['title'] : 'Race',
+    'subtitle': answer['subtitle'] is String ? answer['subtitle'] : '',
+    'badge': answer['badge'] is String ? answer['badge'] : '',
     'panels': panels,
-    'trace': [for (final t in (answer['trace'] as List? ?? const [])) '$t'],
+    'trace': [if (rawTrace is List) for (final t in rawTrace) '$t'],
   };
 }
